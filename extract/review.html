@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quiz Extractor — Review</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --surface2: #22263a;
+            --border: #2e3248;
+            --accent: #6c63ff;
+            --accent2: #00d4aa;
+            --correct: #22c55e;
+            --wrong: #3f4259;
+            --text: #e2e4f0;
+            --muted: #717898;
+            --flag: #f59e0b;
+            --incomplete: #ef4444;
+            --code-bg: #13151f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            font-size: 15px;
+            min-height: 100vh;
+        }
+
+        /* ── Header ── */
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 18px 32px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        header .badge {
+            background: var(--accent);
+            color: #fff;
+            border-radius: 20px;
+            padding: 2px 10px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: auto;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-left: 16px;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        .stats span b {
+            color: var(--text);
+        }
+
+        /* ── Controls ── */
+        .controls {
+            display: flex;
+            gap: 10px;
+            padding: 16px 32px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .controls label {
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        .controls select,
+        .controls input[type=text] {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            outline: none;
+        }
+
+        .controls select:focus,
+        .controls input[type=text]:focus {
+            border-color: var(--accent);
+        }
+
+        .btn {
+            padding: 6px 16px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: opacity .15s;
+        }
+
+        .btn:hover {
+            opacity: 0.85;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--muted);
+            border: 1px solid var(--border);
+        }
+
+        .btn-outline.active {
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        /* ── Main layout ── */
+        main {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 32px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* ── Question card ── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: box-shadow .2s;
+        }
+
+        .card:hover {
+            box-shadow: 0 0 0 1px var(--accent);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 18px;
+            background: var(--surface2);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .q-num {
+            background: var(--accent);
+            color: #fff;
+            border-radius: 6px;
+            padding: 2px 10px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            min-width: 36px;
+            text-align: center;
+        }
+
+        .card-header .tags {
+            display: flex;
+            gap: 6px;
+            margin-left: auto;
+        }
+
+        .tag {
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 20px;
+            border: 1px solid;
+        }
+
+        .tag-diagram {
+            color: var(--accent2);
+            border-color: var(--accent2);
+        }
+
+        .tag-manual {
+            color: var(--flag);
+            border-color: var(--flag);
+        }
+
+        .tag-formula {
+            color: #a78bfa;
+            border-color: #a78bfa;
+        }
+
+        .tag-incomplete {
+            color: var(--incomplete);
+            border-color: var(--incomplete);
+        }
+
+        .card-body {
+            padding: 18px;
+        }
+
+        /* ── Question text ── */
+        .question-text {
+            line-height: 1.7;
+            margin-bottom: 16px;
+            white-space: pre-wrap;
+        }
+
+        .question-text code {
+            background: var(--code-bg);
+            font-family: 'Cascadia Code', 'Fira Code', monospace;
+            font-size: 0.85em;
+            padding: 0 4px;
+            border-radius: 3px;
+        }
+
+        /* ── Code block (multi-line) ── */
+        pre.code-block {
+            background: var(--code-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            overflow-x: auto;
+            font-family: 'Cascadia Code', 'Fira Code', monospace;
+            font-size: 0.82rem;
+            line-height: 1.6;
+            white-space: pre;
+        }
+
+        /* ── Options ── */
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .option {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface2);
+            transition: border-color .15s;
+        }
+
+        .option.correct {
+            border-color: var(--correct);
+            background: rgba(34, 197, 94, 0.08);
+        }
+
+        .option-letter {
+            font-weight: 700;
+            font-size: 0.85rem;
+            min-width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--wrong);
+            color: var(--muted);
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .option.correct .option-letter {
+            background: var(--correct);
+            color: #fff;
+        }
+
+        .option-text {
+            line-height: 1.5;
+        }
+
+        /* ── Notes ── */
+        .notes {
+            margin-top: 14px;
+            padding: 10px 14px;
+            background: var(--code-bg);
+            border-left: 3px solid var(--muted);
+            border-radius: 0 6px 6px 0;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+
+        /* ── Diagram section ── */
+        .diagram-section {
+            margin-top: 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .diagram-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--surface2);
+            font-size: 0.8rem;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .diagram-header .dtype {
+            font-weight: 600;
+            color: var(--accent2);
+            margin-left: auto;
+        }
+
+        .diagram-render {
+            padding: 16px;
+            background: #fff;
+            display: flex;
+            justify-content: center;
+        }
+
+        .diagram-render svg {
+            max-width: 100%;
+        }
+
+        .flag-manual {
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: var(--flag);
+            background: rgba(245, 158, 11, 0.08);
+        }
+
+        .flag-manual .icon {
+            font-size: 1.2rem;
+        }
+
+        /* ── Empty state ── */
+        .empty {
+            text-align: center;
+            color: var(--muted);
+            padding: 60px 0;
+        }
+
+        .empty .icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        /* ── File drop zone ── */
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 60px 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color .2s, background .2s;
+            max-width: 550px;
+            margin: 80px auto 0;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.drag {
+            border-color: var(--accent);
+            background: rgba(108, 99, 255, .05);
+        }
+
+        .drop-zone .icon {
+            font-size: 2.5rem;
+            margin-bottom: 12px;
+            opacity: .7;
+        }
+
+        .drop-zone h2 {
+            font-size: 1rem;
+            margin-bottom: 6px;
+        }
+
+        .drop-zone p {
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        /* ── Incorrect answer reveal ── */
+        .toggle-answers {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        .toggle-answers input {
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div>
+            <h1>🧠 Quiz Extraction Review</h1>
+        </div>
+        <div class="stats" id="stats" style="display:none">
+            <span><b id="stat-total">0</b> questions</span>
+            <span><b id="stat-diagrams" style="color:var(--accent2)">0</b> diagrams</span>
+            <span><b id="stat-manual" style="color:var(--flag)">0</b> manual</span>
+            <span><b id="stat-incomplete" style="color:var(--incomplete)">0</b> incomplete</span>
+        </div>
+        <div class="badge" id="batch-badge" style="display:none">Batch —</div>
+    </header>
+
+    <div class="controls" id="controls" style="display:none">
+        <label>Filter:</label>
+        <select id="filter">
+            <option value="all">All questions</option>
+            <option value="diagram">Has diagram</option>
+            <option value="manual">Needs manual diagram</option>
+            <option value="formula">Has formula</option>
+            <option value="incomplete">Incomplete</option>
+        </select>
+        <label style="margin-left:12px">Search:</label>
+        <input type="text" id="search" placeholder="Search question text…" style="width:220px" />
+        <div style="margin-left:auto; display:flex; gap:8px; align-items:center">
+            <label class="toggle-answers">
+                <input type="checkbox" id="show-answers" checked />
+                Show correct answers
+            </label>
+            <button class="btn btn-outline" onclick="document.getElementById('file-input').click()">Load another
+                file</button>
+        </div>
+    </div>
+
+    <input type="file" id="file-input" accept=".json" />
+
+    <main id="main">
+        <!-- Drop zone (shown before file is loaded) -->
+        <div class="drop-zone" id="drop-zone">
+            <div class="icon">📋</div>
+            <h2>Drop a batch JSON here</h2>
+            <p>or click to select a file — e.g. <code style="color:var(--accent2)">batch_001.json</code></p>
+        </div>
+    </main>
+
+    <script>
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+
+        let allQuestions = [];
+        let showAnswers = true;
+
+        // ── File loading ──────────────────────────────────────────────────────────────
+
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault(); dropZone.classList.remove('drag');
+            loadFile(e.dataTransfer.files[0]);
+        });
+        fileInput.addEventListener('change', e => loadFile(e.target.files[0]));
+
+        document.getElementById('show-answers').addEventListener('change', e => {
+            showAnswers = e.target.checked;
+            renderQuestions(filtered());
+        });
+        document.getElementById('filter').addEventListener('change', () => renderQuestions(filtered()));
+        document.getElementById('search').addEventListener('input', () => renderQuestions(filtered()));
+
+        function loadFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    allQuestions = JSON.parse(e.target.result);
+                    if (!Array.isArray(allQuestions)) throw new Error('Expected JSON array');
+                    onLoaded(file.name);
+                } catch (err) {
+                    alert('Failed to parse JSON: ' + err.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function onLoaded(filename) {
+            dropZone.style.display = 'none';
+            document.getElementById('controls').style.display = 'flex';
+            document.getElementById('stats').style.display = 'flex';
+            document.getElementById('batch-badge').style.display = 'block';
+
+            const batchId = allQuestions[0]?.batch_id ?? '?';
+            document.getElementById('batch-badge').textContent = `Batch ${String(batchId).padStart(3, '0')}`;
+            document.getElementById('stat-total').textContent = allQuestions.length;
+            document.getElementById('stat-diagrams').textContent = allQuestions.filter(q => q.has_diagram).length;
+            document.getElementById('stat-manual').textContent = allQuestions.filter(q => q.needs_manual_diagram).length;
+            document.getElementById('stat-incomplete').textContent = allQuestions.filter(q => q.is_incomplete).length;
+
+            renderQuestions(allQuestions);
+        }
+
+        // ── Filtering ──────────────────────────────────────────────────────────────
+
+        function filtered() {
+            const mode = document.getElementById('filter').value;
+            const q = document.getElementById('search').value.toLowerCase();
+            return allQuestions.filter(item => {
+                const matchFilter =
+                    mode === 'all' ||
+                    (mode === 'diagram' && item.has_diagram) ||
+                    (mode === 'manual' && item.needs_manual_diagram) ||
+                    (mode === 'formula' && item.has_formula) ||
+                    (mode === 'incomplete' && item.is_incomplete);
+                const matchSearch = !q || item.question_text?.toLowerCase().includes(q);
+                return matchFilter && matchSearch;
+            });
+        }
+
+        // ── Rendering ──────────────────────────────────────────────────────────────
+
+        function renderQuestions(questions) {
+            const main = document.getElementById('main');
+            if (!questions.length) {
+                main.innerHTML = '<div class="empty"><div class="icon">🔍</div><p>No questions match the filter.</p></div>';
+                return;
+            }
+
+            main.innerHTML = questions.map((q, i) => buildCard(q, i)).join('');
+
+            // Render mermaid diagrams
+            questions.forEach((q, i) => {
+                if (q.has_diagram && q.diagram_reproducible && q.diagram_type === 'mermaid' && q.diagram_markdown) {
+                    const el = document.getElementById(`mermaid-${i}`);
+                    if (el) {
+                        mermaid.render(`mermaid-svg-${i}`, q.diagram_markdown)
+                            .then(({ svg }) => { el.innerHTML = svg; })
+                            .catch(err => { el.innerHTML = `<pre style="color:#ef4444;font-size:0.78rem">${escapeHtml(q.diagram_markdown)}</pre>`; });
+                    }
+                }
+            });
+        }
+
+        function buildCard(q, i) {
+            const tags = [];
+            if (q.has_diagram) tags.push('<span class="tag tag-diagram">📊 diagram</span>');
+            if (q.needs_manual_diagram) tags.push('<span class="tag tag-manual">⚠️ manual</span>');
+            if (q.has_formula) tags.push('<span class="tag tag-formula">∑ formula</span>');
+            if (q.is_incomplete) tags.push('<span class="tag tag-incomplete">✂️ split</span>');
+
+            const letters = ['A', 'B', 'C', 'D'];
+            const optHtml = letters.map(letter => {
+                const isCorrect = q.correct_answer === letter;
+                const show = showAnswers && isCorrect;
+                return `<div class="option${show ? ' correct' : ''}">
+        <div class="option-letter">${letter}</div>
+        <div class="option-text">${escapeHtml(q.options?.[letter] ?? '—')}</div>
+      </div>`;
+            }).join('');
+
+            // Detect multi-line / code question text
+            const text = q.question_text ?? '';
+            const isCode = text.includes('\n') && (text.includes('{') || text.includes('printf') || text.includes('int ') || text.includes('#include'));
+            const questionHtml = isCode
+                ? `<pre class="code-block">${escapeHtml(text)}</pre>`
+                : `<div class="question-text">${formatText(text)}</div>`;
+
+            // Diagram section
+            let diagramHtml = '';
+            if (q.has_diagram) {
+                if (q.needs_manual_diagram) {
+                    diagramHtml = `<div class="diagram-section">
+          <div class="flag-manual"><span class="icon">⚠️</span>Diagram requires manual reproduction — flagged for review.</div>
+        </div>`;
+                } else if (q.diagram_markdown) {
+                    const typeLabel = q.diagram_type ? q.diagram_type.replace('_', ' ') : 'diagram';
+                    diagramHtml = `<div class="diagram-section">
+          <div class="diagram-header">Diagram <span class="dtype">${typeLabel}</span></div>
+          <div class="diagram-render" id="mermaid-${i}">
+            <span style="color:#999;font-size:0.8rem">Rendering…</span>
+          </div>
+        </div>`;
+                }
+            }
+
+            const notes = q.notes
+                ? `<div class="notes">📝 ${escapeHtml(q.notes)}</div>`
+                : '';
+
+            const incompleteNote = q.is_incomplete
+                ? `<div class="notes" style="border-left-color:var(--incomplete);color:var(--incomplete)">
+           ✂️ This question is split across a batch boundary (${q.incomplete_position ?? ''}). Manual fix required.
+         </div>` : '';
+
+            const globalId = q.id != null ? ` · #${q.id}` : '';
+
+            return `<div class="card">
+      <div class="card-header">
+        <div class="q-num">${q.index_in_batch}</div>
+        <span style="font-size:0.78rem;color:var(--muted)">batch ${q.batch_id}${globalId}</span>
+        <div class="tags">${tags.join('')}</div>
+      </div>
+      <div class="card-body">
+        ${incompleteNote}
+        ${questionHtml}
+        ${diagramHtml}
+        <div class="options">${optHtml}</div>
+        ${notes}
+      </div>
+    </div>`;
+        }
+
+        // ── Utilities ──────────────────────────────────────────────────────────────
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatText(text) {
+            // Wrap backtick code spans
+            return escapeHtml(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+        }
+    </script>
+</body>
+
+</html>
